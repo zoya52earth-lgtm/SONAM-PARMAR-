@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>IPChat • Owner Admin</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.1/dist/umd/supabase.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#080b14;--card:#111827;--line:#293750;--ink:#eef2ff;--muted:#9aa8c2;--purple:#805cff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px;background:radial-gradient(ellipse at 15% 0%,#282052 0%,#0b1020 45%,#070a12 100%);font:15px system-ui,sans-serif;color:var(--ink);display:grid;place-items:center}
+.wrap{width:min(100%,520px)}.brand{display:flex;align-items:center;gap:12px;margin-bottom:20px}.logo{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#7957ff,#29b6e9);display:grid;place-items:center;font-weight:900;font-size:18px}.brand small{display:block;color:var(--muted)}
+.card{background:linear-gradient(150deg,#151e32,#101625);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 25px 80px #0008}h1{font-size:23px;margin:0 0 6px}p{color:var(--muted);line-height:1.55}.field{margin:16px 0}.field label{display:block;font-size:13px;margin-bottom:7px;color:#c8d2e8}.field input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid #35445f;background:#0b1220;color:white;font:inherit;outline:none}.field input:focus{border-color:#9078ff;box-shadow:0 0 0 3px #9078ff25}
+button,.linkbtn{border:0;border-radius:11px;padding:12px 16px;background:linear-gradient(110deg,#7657ff,#397ce9);color:white;font-weight:700;font:inherit;cursor:pointer;text-decoration:none;display:inline-flex;justify-content:center;align-items:center}button:disabled{opacity:.6;cursor:wait}.wide{width:100%}.mutedbtn{background:#202c43;border:1px solid #3b4a66}.status{margin-top:14px;padding:12px;border-radius:11px;background:#0d1728;border:1px solid #293a57;color:#cbd7ed;white-space:pre-wrap}.hidden{display:none!important}.top{display:flex;align-items:center;justify-content:space-between;gap:10px}.pill{font-size:11px;padding:5px 9px;border-radius:99px;background:#123b34;color:#79e4c4}.metric{margin-top:18px;padding:16px;border:1px solid #2c3c58;border-radius:14px;background:#0d1728}.metric b{display:block;font-size:18px;margin:5px 0}.small{font-size:12px}.footer{margin-top:16px;text-align:center}.footer a{color:#b6a7ff;text-decoration:none}.error{color:#ffb2b2}.ok{color:#8ce5c1}
+</style></head>
+<body><main class="wrap">
+<div class="brand"><div class="logo">IP</div><div><b>IPChat Owner Console</b><small>Single Super Admin • Secure access</small></div></div>
+<section class="card" id="loginCard"><h1>Admin Login</h1><p>Sirf authorized Super Admin account se sign in karein.</p>
+<form id="loginForm"><div class="field"><label for="email">Admin Gmail</label><input id="email" type="email" autocomplete="username" value="zoya52earth@gmail.com" required></div><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required></div><button class="wide" id="loginBtn">Secure Login</button></form><div id="loginStatus" class="status hidden" role="status"></div></section>
+<section class="card hidden" id="dashCard"><div class="top"><div><h1>Dashboard</h1><p id="adminEmail" class="small"></p></div><span class="pill">SUPER ADMIN</span></div>
+<div class="metric"><span class="small">Admin verification</span><b class="ok">✓ Verified</b><span class="small">Aapka account ipchat_admins table mein super_admin ke roop mein registered hai.</span></div>
+<div class="metric"><span class="small">Current chat architecture</span><b>Realtime rooms</b><span class="small">Abhi messages temporary broadcast hain. Room registry ya message history database mein nahi hai.</span></div>
+<div class="status">Next backend phase required:
+• Persistent room registry
+• Server-side room moderation / revoke access
+• Optional message history with retention controls
+
+Is version mein login aur Super Admin verification active hai. Room list, kick/ban aur message history abhi enabled nahi hain.</div>
+<button id="logoutBtn" class="wide mutedbtn" style="margin-top:16px">Logout</button></section>
+<div class="footer"><a href="index.html">← Back to IPChat</a></div></main>
+<script>
+const SUPABASE_URL='https://soqvirphypgnpbozpoqw.supabase.co';
+const SUPABASE_KEY='sb_publishable_vARhBX_dhOS5lRcw0ibctw_AoUJ4Fio';
+const ADMIN_EMAIL='zoya52earth@gmail.com';
+const sb=supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+const $=id=>document.getElementById(id);
+function status(message,isError=false){const el=$('loginStatus');el.textContent=message;el.classList.remove('hidden');el.classList.toggle('error',isError);}
+function showDashboard(email){$('loginCard').classList.add('hidden');$('dashCard').classList.remove('hidden');$('adminEmail').textContent=email;}
+function showLogin(){$('dashCard').classList.add('hidden');$('loginCard').classList.remove('hidden');}
+async function verifySession(){const {data:{session}}=await sb.auth.getSession();if(!session){showLogin();return;}await verifyAdmin(session.user);}
+async function verifyAdmin(user){
+ if((user.email||'').toLowerCase()!==ADMIN_EMAIL){await sb.auth.signOut();showLogin();status('Access denied: ye owner email authorized nahi hai.',true);return;}
+ const {data,error}=await sb.from('ipchat_admins').select('role').eq('user_id',user.id).maybeSingle();
+ if(error||!data||data.role!=='super_admin'){await sb.auth.signOut();showLogin();status('Admin permission verify nahi hui. Supabase table / RLS setup check karein.',true);return;}
+ showDashboard(user.email);
+}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();const btn=$('loginBtn');btn.disabled=true;btn.textContent='Verifying...';
+ try{const email=$('email').value.trim().toLowerCase();if(email!==ADMIN_EMAIL)throw new Error('Sirf registered owner Gmail se login allowed hai.');const {data,error}=await sb.auth.signInWithPassword({email,password:$('password').value});if(error)throw error;await verifyAdmin(data.user);}
+ catch(err){status(err.message||'Login failed.',true);}finally{btn.disabled=false;btn.textContent='Secure Login';$('password').value='';}});
+$('logoutBtn').onclick=async()=>{await sb.auth.signOut();showLogin();};
+verifySession();
+</script></body></html>
