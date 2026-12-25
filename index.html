@@ -131,7 +131,7 @@ const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const COLORS=['#000000','#b54708','#6941c6','#c11574','#175cd3','#067647','#b42318'];
 const hue=s=>COLORS[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
 const EMOJI='🌚 🫠 😂 🤣 😊 😎 🤔 🫡 🤫 😴 🙄 😬 😤 😭 😱 🥺 🥳 👋 👍 👎 ✌️ 🤞 🤙 👏 🙌 🤝 🙏 👊 👀 ❤️ 🖤 🤍 💔 ✨ ⭐ ⚡ 🔥 💯 ☕ 🐱 💀'.split(' ');
-const BGS=['#ffffff','#f8f9fa','#f4f6f8','#e9ecef','#dee2e6'];
+const BGS=['#ffffff','#000000','#f4f6f8','#e9ecef','#dee2e6'];
 let sb,ch,key,code='',me={},myId=crypto.randomUUID(),members={};
 
 async function deriveKey(c){
