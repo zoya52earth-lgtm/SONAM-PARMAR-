@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SP-Chat — Secure Room Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.105.1/dist/umd/supabase.js"></script>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#101828;--mute:#667085;--line:#e4e7ec;--acc:#0f766e;--acc2:#f59e0b;--chat:#f4f6f8}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button,input{font:inherit;color:inherit}
+.hide{display:none!important}
+.logo{width:40px;height:40px;flex:none}
+/* join */
+#join{min-height:100%;display:grid;place-items:center;padding:20px}
+.box{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px 22px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+.brand b{font-size:22px;letter-spacing:-.3px}
+.brand small{display:block;color:var(--mute);font-size:13px}
+h1{font-size:20px;margin-bottom:6px}
+.sub{color:var(--mute);font-size:14px;margin-bottom:18px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 6px}
+input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#fff;outline:none}
+input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px #0f766e22}
+.hint{font-size:12px;color:var(--mute);margin-top:6px}
+.go{width:100%;margin-top:20px;padding:13px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-weight:600;cursor:pointer}
+.go:disabled{opacity:.6}
+.lock{margin-top:16px;font-size:12px;color:var(--mute);text-align:center}
+/* chat */
+#app{height:100dvh;display:flex;flex-direction:column;background:var(--chat);max-width:760px;margin:0 auto;border-inline:1px solid var(--line)}
+header{display:flex;align-items:center;gap:10px;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+header .logo{width:34px;height:34px}
+.ht{flex:1;min-width:0}
+.ht b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ht span{font-size:12px;color:var(--mute)}
+.ic{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 11px;cursor:pointer;font-size:13px}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px}
+.note{align-self:center;text-align:center;font-size:12px;color:var(--mute);background:#ffffffaa;border-radius:8px;padding:6px 10px;max-width:90%}
+.m{max-width:80%;padding:8px 12px;border-radius:14px;background:#fff;border:1px solid var(--line);align-self:flex-start;word-break:break-word;white-space:pre-wrap}
+.m.me{align-self:flex-end;background:var(--acc);color:#fff;border-color:var(--acc)}
+.m .n{display:block;font-size:12px;font-weight:700;margin-bottom:2px}
+.m .t{display:block;font-size:10px;opacity:.65;text-align:right;margin-top:3px}
+#emo{display:flex;flex-wrap:wrap;gap:2px;padding:8px 10px;background:var(--card);border-top:1px solid var(--line)}
+#emo button{border:0;background:none;font-size:22px;padding:4px;cursor:pointer}
+form{display:flex;gap:8px;padding:10px;background:var(--card);border-top:1px solid var(--line)}
+form input{flex:1;padding:12px 14px;border:1px solid var(--line);border-radius:22px;outline:none}
+form input:focus{border-color:var(--acc)}
+form .send{border:0;background:var(--acc);color:#fff;border-radius:22px;padding:0 18px;font-weight:600;cursor:pointer}
+form .em{border:0;background:none;font-size:22px;cursor:pointer}
+/* modal */
+#modal{position:fixed;inset:0;background:#10182866;display:grid;place-items:end center;z-index:9}
+.sheet{width:100%;max-width:760px;background:var(--card);border-radius:18px 18px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:85dvh;overflow:auto}
+.sheet h2{font-size:17px;margin-bottom:12px;display:flex;justify-content:space-between}
+.row{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.row span:first-child{color:var(--mute)}
+.sw{display:flex;gap:10px;margin:8px 0 4px}
+.sw button{width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer}
+.sw button.on{border-color:var(--acc)}
+.mem{display:flex;align-items:center;gap:10px;padding:7px 0;font-size:14px}
+.dot{width:10px;height:10px;border-radius:50%}
+.acts{display:flex;gap:8px;margin-top:16px}
+.acts button{flex:1;padding:11px;border-radius:10px;border:1px solid var(--line);background:#fff;cursor:pointer;font-weight:600}
+.acts .red{color:#b42318;border-color:#fda29b}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:20;max-width:90%;text-align:center}
+
+/* Premium dark theme upgrade */
+:root{color-scheme:dark;--bg:#080b14;--card:#111827;--ink:#eef2ff;--mute:#9aa6bd;--line:#273449;--acc:#7c5cff;--acc2:#22d3ee;--chat:#0b1220}
+body{background:radial-gradient(ellipse at 15% 0%,#252052 0%,#0b1020 42%,#070a12 100%);color:var(--ink)}
+.box{background:linear-gradient(160deg,#151d31,#101626);border-color:#2a3650;box-shadow:0 24px 70px #0008}
+.brand b{letter-spacing:-.6px}.brand small,.sub,.hint,.lock{color:#aab6ce}
+input[type=text],form input{background:#0b1220;color:#f8fafc;border-color:#33415d}
+input[type=text]:focus,form input:focus{border-color:#8b75ff;box-shadow:0 0 0 3px #8b75ff25}
+.go,.send{background:linear-gradient(110deg,#7657ff,#4f8cff);box-shadow:0 8px 22px #604cff35}
+.go:hover,.send:hover{filter:brightness(1.12)}
+#app{background:var(--chat);border-color:#273449;box-shadow:0 0 50px #0005}
+header,#emo,form{background:#111827;border-color:#273449}
+.ic{background:#1b263b;color:#e5eaff;border-color:#34435f}
+.note{background:#18243a;color:#b7c5df;border:1px solid #2a3a56}
+.m{background:#172238;color:#edf2ff;border-color:#2d3d59}
+.m.me{background:linear-gradient(130deg,#6849e8,#356bdc);border-color:transparent}
+.sheet{background:#111827;color:#edf2ff;border:1px solid #2a3852}
+.acts button{background:#1b263b;color:#edf2ff;border-color:#34435f}
+.acts .red{color:#ff9b9b;border-color:#85404a}
+#toast{background:#e8edff;color:#10182a;box-shadow:0 8px 30px #0008}
+.admin-entry{display:block;text-align:center;margin-top:14px;color:#a99aff;font-size:13px;text-decoration:none}
+.admin-entry:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="lg" viewBox="0 0 48 48"><rect width="48" height="48" rx="12" fill="#0f766e"/><path d="M10 14a5 5 0 0 1 5-5h18a5 5 0 0 1 5 5v13a5 5 0 0 1-5 5H22l-8 7v-7a5 5 0 0 1-4-5z" fill="#fff"/><text x="24" y="26" text-anchor="middle" font-family="system-ui,sans-serif" font-weight="800" font-size="14" fill="#0f766e">SP</text><circle cx="38" cy="38" r="5" fill="#f59e0b"/></symbol></svg>
+
+<section id="join">
+ <div class="box">
+  <div class="brand"><svg class="logo"><use href="#lg"/></svg><div><b>SP-Chat</b><small>Room-based encrypted chat</small></div></div>
+  <h1>Room mein judo</h1>
+  <p class="sub">Apna naam aur room code daalo. Same code daalne wala har vyakti isi room mein aayega.</p>
+  <label for="name">Aapka naam</label>
+  <input type="text" id="name" maxlength="20" autocomplete="off">
+  <label for="code">Room code</label>
+  <input type="text" id="code" maxlength="40" autocomplete="off">
+  <p class="hint">Room code hi encryption key hai. Ise sirf apne doston ko batao.</p>
+  <button class="go" id="goBtn">Room mein judo</button>
+  <p class="lock">Messages browser mein AES-256-GCM se encrypt hote hain. Admin message content nahi padh sakta.</p>
+  <a class="admin-entry" href="admin.html">Owner Admin Login ↗</a>
+ </div>
+</section>
+
+<section id="app" class="hide">
+ <header>
+  <svg class="logo"><use href="#lg"/></svg>
+  <div class="ht"><b id="hRoom">Room</b><span id="hCount">1 online</span></div>
+  <button class="ic" id="infoBtn">Info</button>
+ </header>
+ <div id="msgs"><div class="note">Messages end-to-end encrypted hain. Admin metadata manage kar sakta hai, message content nahi padh sakta.</div></div>
+ <div id="emo" class="hide"></div>
+ <form id="f"><button type="button" class="em" id="emBtn" aria-label="Emoji">😀</button><input type="text" id="msg" placeholder="Message likho" autocomplete="off"><button class="send">Bhejo</button></form>
+</section>
+
+<div id="modal" class="hide"><div class="sheet" id="sheet"></div></div>
+
+<script>
+// ====== Supabase settings ======
+const SUPABASE_URL='https://soqvirphypgnpbozpoqw.supabase.co';
+const SUPABASE_KEY='sb_publishable_ARX7c-2Dw-hcx9MbprHBFg_Pa9eP5lA'; // publishable key (public hoti hai, code mein rakhna theek hai)
+// ===============================
+const $=s=>document.querySelector(s), enc=new TextEncoder(), dec=new TextDecoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const COLORS=['#0f766e','#b54708','#6941c6','#c11574','#175cd3','#067647','#b42318'];
+const hue=s=>COLORS[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
+const EMOJI='😀 😂 🤣 😊 😎 🤔 🫡 🤫 😴 🙄 😬 😤 😭 😱 🥺 🥳 👋 👍 👎 ✌️ 🤞 🤙 👏 🙌 🤝 🙏 👊 👀 ❤️ 🖤 🤍 💔 ✨ ⭐ ⚡ 🔥 💯 ☕ 🐱 💀'.split(' ');
+const BGS=['#ffffff','#f8f9fa','#f4f6f8','#e9ecef','#dee2e6'];
+let sb,ch,key,code='',me={},myId=null,members={};
+
+async function deriveKey(c){
+ const base=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('sp-chat-v1'),iterations:100000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function roomId(c){
+ const h=await crypto.subtle.digest('SHA-256',enc.encode('room:'+c));
+ return [...new Uint8Array(h)].slice(0,16).map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+async function seal(o){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(o)));
+ return b64(iv)+'.'+b64(ct);
+}
+async function unseal(s){
+ try{const [a,b]=s.split('.');return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(a)},key,unb64(b))));}
+ catch(e){return null;}
+}
+function toast(t){
+ document.querySelectorAll('#toast').forEach(x=>x.remove());
+ const d=document.createElement('div');d.id='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),3000);
+}
+function addMsg(m,mine){
+ const d=document.createElement('div');d.className='m'+(mine?' me':'');
+ if(!mine){const n=document.createElement('span');n.className='n';n.style.color=m.c;n.textContent=m.n;d.append(n);}
+ d.append(document.createTextNode(m.t));
+ const t=document.createElement('span');t.className='t';
+ t.textContent=new Date(m.ts).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});d.append(t);
+ const box=$('#msgs');box.append(d);box.scrollTop=box.scrollHeight;
+}
+function note(t){const d=document.createElement('div');d.className='note';d.textContent=t;$('#msgs').append(d);}
+
+async function join(){
+ const name=$('#name').value.trim(), c=$('#code').value.trim();
+ if(!name||!c) return toast('Naam aur room code dono daalo');
+ const btn=$('#goBtn');btn.disabled=true;btn.textContent='Jud raha hai...';
+ try{
+  code=c;key=await deriveKey(c);
+  sb=sb||supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:'spchat-anonymous-auth-token'}});
+  // Anonymous Auth gives this browser a stable internal identity. Clearing browser data creates a new identity.
+  // Read the current Supabase session safely. getSession() returns
+  // { data: { session }, error }; never assume data/session is present.
+  let sessionResult = await sb.auth.getSession();
+  if (sessionResult.error) throw sessionResult.error;
+  let session = sessionResult.data?.session || null;
+
+  // Create an anonymous identity only when this browser has no session.
+  if (!session) {
+    const signInResult = await sb.auth.signInAnonymously();
+    if (signInResult.error) {
+      throw new Error('Anonymous sign-in failed. Supabase Dashboard mein Anonymous Sign-ins enable karke Save changes karein. Details: ' + signInResult.error.message);
+    }
+    session = signInResult.data?.session || null;
+  }
+
+  // Some browser/storage situations need a fresh session read after sign-in.
+  if (!session) {
+    sessionResult = await sb.auth.getSession();
+    if (sessionResult.error) throw sessionResult.error;
+    session = sessionResult.data?.session || null;
+  }
+
+  if (!session?.user?.id) {
+    throw new Error('Supabase session nahi mila. Browser storage/cookies allow karke page reload karein.');
+  }
+  myId = session.user.id;
+  const rid=await roomId(c);
+  const registration=await sb.rpc('sp_register_user',{p_username:name,p_room_hash:rid});
+  if(registration.error) throw registration.error;
+  if(registration.data && registration.data.error) throw new Error(registration.data.error);
+  me={n:name,c:hue(name)};
+  // Private channel: database RLS checks authenticated identity and ban status.
+  ch=sb.channel('sp-'+rid,{config:{private:true,broadcast:{self:false},presence:{key:myId}}});
+  ch.on('broadcast',{event:'m'},async({payload})=>{const m=await unseal(payload.d);if(m)addMsg(m,false);})
+    .on('presence',{event:'sync'},async()=>{
+      const st=ch.presenceState(),next={};
+      for(const k in st){const p=await unseal(st[k][0].d);if(p)next[k]=p;}
+      members=next;renderCount();
+    })
+    .subscribe(async (s,err)=>{
+      if(s==='SUBSCRIBED'){
+        await ch.track({d:await seal(me)});
+        $('#join').classList.add('hide');$('#app').classList.remove('hide');
+        $('#hRoom').textContent='Room: '+code;$('#msg').focus();
+      }else if(s==='CHANNEL_ERROR'||s==='TIMED_OUT'){
+        console.error(s,err);toast('Connect nahi hua ('+s+'). '+(err&&err.message?err.message:'Key ya internet check karo.'));btn.disabled=false;btn.textContent='Room mein judo';
+      }
+    });
+ }catch(e){toast('Kuch gadbad hui: '+e.message);btn.disabled=false;btn.textContent='Room mein judo';}
+}
+function renderCount(){const n=Object.keys(members).length||1;$('#hCount').textContent=n+' online';}
+async function send(e){
+ e.preventDefault();
+ const t=$('#msg').value.trim();if(!t)return;$('#msg').value='';
+ const m={n:me.n,c:me.c,t,ts:Date.now()};addMsg(m,true);
+ ch.send({type:'broadcast',event:'m',payload:{d:await seal(m)}});
+}
+function leave(){
+ if(ch){sb.removeChannel(ch);ch=null;}
+ key=null;members={};$('#msgs').replaceChildren();note('Is room ke messages end-to-end encrypted hain.');
+ closeModal();$('#app').classList.add('hide');$('#join').classList.remove('hide');
+ const b=$('#goBtn');b.disabled=false;b.textContent='Room mein judo';$('#code').value='';
+}
+function closeModal(){$('#modal').classList.add('hide');}
+function openInfo(){
+ const s=$('#sheet');s.replaceChildren();
+ const h=document.createElement('h2');h.textContent='Room info';
+ const x=document.createElement('button');x.className='ic';x.textContent='Band karo';x.onclick=closeModal;h.append(x);s.append(h);
+ [['Room code',code],['Aapka naam',me.n],['Encryption','AES-256-GCM (PBKDF2)'],['Status','Connected aur secure']].forEach(([a,b])=>{
+  const r=document.createElement('div');r.className='row';
+  const l=document.createElement('span');l.textContent=a;const v=document.createElement('span');v.textContent=b;r.append(l,v);s.append(r);
+ });
+ const mh=document.createElement('h2');mh.style.marginTop='16px';mh.textContent='Members ('+(Object.keys(members).length||1)+')';s.append(mh);
+ const list=Object.keys(members).length?Object.entries(members):[[myId,me]];
+ list.forEach(([k,p])=>{
+  const r=document.createElement('div');r.className='mem';
+  const d=document.createElement('span');d.className='dot';d.style.background=p.c;
+  const nm=document.createElement('span');nm.textContent=p.n+(k===myId?' (aap)':'');r.append(d,nm);s.append(r);
+ });
+ const bh=document.createElement('h2');bh.style.marginTop='16px';bh.textContent='Chat ka background';s.append(bh);
+ const sw=document.createElement('div');sw.className='sw';
+ const cur=getComputedStyle(document.documentElement).getPropertyValue('--chat').trim();
+ BGS.forEach(c=>{
+  const b=document.createElement('button');b.style.background=c;b.setAttribute('aria-label',c);
+  if(c===cur)b.classList.add('on');
+  b.onclick=()=>{document.documentElement.style.setProperty('--chat',c);sw.querySelectorAll('button').forEach(z=>z.classList.remove('on'));b.classList.add('on');};
+  sw.append(b);
+ });
+ s.append(sw);
+ const a=document.createElement('div');a.className='acts';
+ const cl=document.createElement('button');cl.textContent='Chat saaf karo';
+ cl.onclick=()=>{$('#msgs').replaceChildren();note('Chat saaf ho gayi (sirf aapke phone par).');closeModal();};
+ const lv=document.createElement('button');lv.className='red';lv.textContent='Room chhodo';lv.onclick=leave;
+ a.append(cl,lv);s.append(a);
+ $('#modal').classList.remove('hide');
+}
+// emoji panel
+EMOJI.forEach(e=>{const b=document.createElement('button');b.type='button';b.textContent=e;b.onclick=()=>{const i=$('#msg');i.value+=e;i.focus();};$('#emo').append(b);});
+$('#emBtn').onclick=()=>$('#emo').classList.toggle('hide');
+$('#goBtn').onclick=join;
+$('#code').addEventListener('keydown',e=>{if(e.key==='Enter')join();});
+$('#f').addEventListener('submit',send);
+$('#infoBtn').onclick=openInfo;
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal();});
+</script>
+</body>
+</html>
