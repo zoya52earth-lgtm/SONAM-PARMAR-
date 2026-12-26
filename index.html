@@ -102,7 +102,7 @@ header,#emo,form{background:#111827;border-color:#273449}
   <input type="text" id="code" maxlength="40" autocomplete="off">
   <p class="hint">Room code hi encryption key hai. Ise sirf apne doston ko batao.</p>
   <button class="go" id="goBtn">Room mein judo</button>
-  <p class="lock">Messages aapke browser mein encrypt hote hain. Koi history save nahi hoti.</p>
+  <p class="lock">Messages browser mein AES-256-GCM se encrypt hote hain. Admin message content nahi padh sakta.</p>
   <a class="admin-entry" href="admin.html">Owner Admin Login ↗</a>
  </div>
 </section>
@@ -113,9 +113,9 @@ header,#emo,form{background:#111827;border-color:#273449}
   <div class="ht"><b id="hRoom">Room</b><span id="hCount">1 online</span></div>
   <button class="ic" id="infoBtn">Info</button>
  </header>
- <div id="msgs"><div class="note">Is room ke messages end-to-end encrypted hain. Chat band karte hi gayab ho jaati hai.</div></div>
+ <div id="msgs"><div class="note">Messages end-to-end encrypted hain. Admin metadata manage kar sakta hai, message content nahi padh sakta.</div></div>
  <div id="emo" class="hide"></div>
- <form id="f"><button type="button" class="em" id="emBtn" aria-label="Emoji">😀</button><input type="text" id="msg" placeholder="I Love U Sonam" autocomplete="off"><button class="send">Bhejo</button></form>
+ <form id="f"><button type="button" class="em" id="emBtn" aria-label="Emoji">😀</button><input type="text" id="msg" placeholder="Message likho" autocomplete="off"><button class="send">Bhejo</button></form>
 </section>
 
 <div id="modal" class="hide"><div class="sheet" id="sheet"></div></div>
@@ -128,11 +128,11 @@ const SUPABASE_KEY='sb_publishable_ARX7c-2Dw-hcx9MbprHBFg_Pa9eP5lA'; // publisha
 const $=s=>document.querySelector(s), enc=new TextEncoder(), dec=new TextDecoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const COLORS=['#000000','#b54708','#6941c6','#c11574','#175cd3','#067647','#b42318'];
+const COLORS=['#0f766e','#b54708','#6941c6','#c11574','#175cd3','#067647','#b42318'];
 const hue=s=>COLORS[[...s].reduce((a,c)=>a+c.charCodeAt(0),0)%COLORS.length];
-const EMOJI='🌚 🫠 😂 🤣 😊 😎 🤔 🫡 🤫 😴 🙄 😬 😤 😭 😱 🥺 🥳 👋 👍 👎 ✌️ 🤞 🤙 👏 🙌 🤝 🙏 👊 👀 ❤️ 🖤 🤍 💔 ✨ ⭐ ⚡ 🔥 💯 ☕ 🐱 💀'.split(' ');
-const BGS=['#ffffff','#000000','#f4f6f8','#e9ecef','#dee2e6'];
-let sb,ch,key,code='',me={},myId=crypto.randomUUID(),members={};
+const EMOJI='😀 😂 🤣 😊 😎 🤔 🫡 🤫 😴 🙄 😬 😤 😭 😱 🥺 🥳 👋 👍 👎 ✌️ 🤞 🤙 👏 🙌 🤝 🙏 👊 👀 ❤️ 🖤 🤍 💔 ✨ ⭐ ⚡ 🔥 💯 ☕ 🐱 💀'.split(' ');
+const BGS=['#ffffff','#f8f9fa','#f4f6f8','#e9ecef','#dee2e6'];
+let sb,ch,key,code='',me={},myId=null,members={};
 
 async function deriveKey(c){
  const base=await crypto.subtle.importKey('raw',enc.encode(c),'PBKDF2',false,['deriveKey']);
@@ -170,9 +170,24 @@ async function join(){
  if(!name||!c) return toast('Naam aur room code dono daalo');
  const btn=$('#goBtn');btn.disabled=true;btn.textContent='Jud raha hai...';
  try{
-  code=c;key=await deriveKey(c);me={n:name,c:hue(name)};
-  sb=sb||supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-  ch=sb.channel('sp-'+await roomId(c),{config:{broadcast:{self:false},presence:{key:myId}}});
+  code=c;key=await deriveKey(c);
+  sb=sb||supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{storageKey:'spchat-anonymous-auth-token'}});
+  // Anonymous Auth gives this browser a stable internal identity. Clearing browser data creates a new identity.
+  let {data:authData,error:authError}=await sb.auth.getSession();
+  if(authError) throw authError;
+  if(!authData.session){
+    const anon=await sb.auth.signInAnonymously();
+    if(anon.error) throw new Error('Anonymous sign-in failed. Supabase mein Anonymous Sign-ins enable karein.');
+    authData=await sb.auth.getSession();
+  }
+  myId=authData.data.session.user.id;
+  const rid=await roomId(c);
+  const registration=await sb.rpc('sp_register_user',{p_username:name,p_room_hash:rid});
+  if(registration.error) throw registration.error;
+  if(registration.data && registration.data.error) throw new Error(registration.data.error);
+  me={n:name,c:hue(name)};
+  // Private channel: database RLS checks authenticated identity and ban status.
+  ch=sb.channel('sp-'+rid,{config:{private:true,broadcast:{self:false},presence:{key:myId}}});
   ch.on('broadcast',{event:'m'},async({payload})=>{const m=await unseal(payload.d);if(m)addMsg(m,false);})
     .on('presence',{event:'sync'},async()=>{
       const st=ch.presenceState(),next={};
