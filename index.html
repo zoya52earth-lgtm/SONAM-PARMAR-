@@ -175,12 +175,15 @@ async function join(){
   // Anonymous Auth gives this browser a stable internal identity. Clearing browser data creates a new identity.
   let {data:authData,error:authError}=await sb.auth.getSession();
   if(authError) throw authError;
-  if(!authData.session){
+  if(!authData?.session){
     const anon=await sb.auth.signInAnonymously();
-    if(anon.error) throw new Error('Anonymous sign-in failed. Supabase mein Anonymous Sign-ins enable karein.');
-    authData=await sb.auth.getSession();
+    if(anon.error) throw new Error('Anonymous sign-in failed. Supabase mein Anonymous Sign-ins enable karein: '+anon.error.message);
+    const refreshed=await sb.auth.getSession();
+    if(refreshed.error) throw refreshed.error;
+    authData=refreshed.data;
   }
-  myId=authData.data.session.user.id;
+  if(!authData?.session?.user?.id) throw new Error('Anonymous session nahi mila. Page refresh karke dobara try karein.');
+  myId=authData.session.user.id;
   const rid=await roomId(c);
   const registration=await sb.rpc('sp_register_user',{p_username:name,p_room_hash:rid});
   if(registration.error) throw registration.error;
